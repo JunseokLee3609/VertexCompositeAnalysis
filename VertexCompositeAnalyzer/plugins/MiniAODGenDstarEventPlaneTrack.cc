@@ -101,8 +101,8 @@ namespace {
     const int id0 = d0->pdgId();
     const int id1 = d1->pdgId();
     if ((id0 == pdg1 && id1 == pdg2) || (id0 == pdg2 && id1 == pdg1)) {
-      out1 = d0;
-      out2 = d1;
+      out1 = id0 == pdg1 ? d0 : d1;
+      out2 = id0 == pdg1 ? d1 : d0;
       return true;
     }
     return false;
@@ -153,6 +153,28 @@ namespace {
       return &p;
     }
     return nullptr;
+  }
+
+  const pat::PackedGenParticle* directPacked(const pat::PackedGenParticleCollection& packed,
+                                              const reco::Candidate* daughter, const reco::Candidate* parent) {
+    if (!daughter || !parent) return nullptr;
+    const auto* genDaughter = dynamic_cast<const reco::GenParticle*>(daughter);
+    if (!genDaughter) return nullptr;
+    const auto* finalDaughter = lastCopy(*genDaughter);
+    const pat::PackedGenParticle* found = nullptr;
+    for (const auto& particle : packed) {
+      if (particle.pdgId() != daughter->pdgId() || !particle.charge()) continue;
+      const auto ref = particle.lastPrunedRef();
+      if (ref.isNull() || !ref.isAvailable()) continue;
+      const auto* linked = ref.get();
+      // MiniAOD can retain the stable daughter itself or its direct parent.
+      if (linked != parent && linked != daughter && linked != finalDaughter) {
+        if (linked->pdgId() != daughter->pdgId() || lastCopy(*linked) != finalDaughter) continue;
+      }
+      if (found) return nullptr;
+      found = &particle;
+    }
+    return found;
   }
 
   QVectorResult computeQVector(const pat::PackedGenParticleCollection& packed,
@@ -543,7 +565,6 @@ void MiniAODGenDstarEventPlaneTrack::analyze(const edm::Event& iEvent, const edm
     const reco::Candidate* softPiCand = nullptr;
     if (!twoBodyDecay(gp, sign * 421, sign * 211, d0Cand, softPiCand))
       continue;
-    (void)softPiCand;
 
     const auto* d0Gen = dynamic_cast<const reco::GenParticle*>(d0Cand);
     if (!d0Gen)
@@ -555,10 +576,10 @@ void MiniAODGenDstarEventPlaneTrack::analyze(const edm::Event& iEvent, const edm
     if (!kaonCand)
       continue;
 
-    const pat::PackedGenParticle* softPiPacked = findPackedWithAncestor(*packed, sign * 211, dstarLast);
+    const pat::PackedGenParticle* softPiPacked = directPacked(*packed, softPiCand, dstarLast);
     const pat::PackedGenParticle* kPacked = findPackedWithAncestor(*packed, -sign * 321, d0Last);
     const pat::PackedGenParticle* piFromD0Packed = findPackedWithAncestor(*packed, sign * 211, d0Last);
-    if (!softPiPacked || !kPacked || !piFromD0Packed)
+    if (!softPiPacked || !kPacked || !piFromD0Packed || softPiPacked == piFromD0Packed || softPiPacked == kPacked || kPacked == piFromD0Packed)
       continue;
 
     ++nGenDstar_;
