@@ -145,7 +145,7 @@ private:
   void countDstarTailAncestry(double deltaMass,
                               const reco::Candidate* recoSlowPi,
                               const reco::GenParticle* genDStar,
-                              const reco::GenParticle* genSlowPi,
+                              const reco::Candidate* genSlowPi,
                               double slowPionDR);
   reco::GenParticleRef findMother(const reco::GenParticleRef& genParRef) {
     if (genParRef.isNull()) return genParRef;
@@ -526,11 +526,7 @@ private:
   int matchGen_D1charge_[kMaxGenCand];
   int matchGen_D1pdgId_[kMaxGenCand];
   float matchGen_slowPion_dR_[kMaxGenCand];
-  int matchGen_D0Dau1_motherPdgId_[kMaxGenCand];
   int matchGen_D0Dau1_motherNDau_[kMaxGenCand];
-  int matchGen_D0Dau2_motherPdgId_[kMaxGenCand];
-  int matchGen_D0Dau2_motherNDau_[kMaxGenCand];
-  int matchGen_D1_motherPdgId_[kMaxGenCand];
   int matchGen_D1_motherNDau_[kMaxGenCand];
   bool matchGen_validDstarChain_[kMaxGenCand];
   bool matchGen_validD0chain_[kMaxGenCand];

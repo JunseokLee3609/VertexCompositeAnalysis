@@ -191,7 +191,7 @@ void PATCompositeTreeProducer6::countDstarGenMatchTail(double deltaMass, bool st
 void PATCompositeTreeProducer6::countDstarTailAncestry(double deltaMass,
                                                        const reco::Candidate* recoSlowPi,
                                                        const reco::GenParticle* genDStar,
-                                                       const reco::GenParticle* genSlowPi,
+                                                       const reco::Candidate* genSlowPi,
                                                        double slowPionDR) {
   if (!std::isfinite(deltaMass) || !genDStar || !genSlowPi) return;
 
@@ -286,15 +286,36 @@ void PATCompositeTreeProducer6::getAncestorId(const reco::Candidate& gCand,
       const int currentId = mom->pdgId();
       const int absId = std::abs(currentId);
       genAncestorId = currentId;
-      const std::string idstr = std::to_string(absId);
-      if (!idstr.empty()) genAncestorFlavor = std::stoi(std::string{idstr.begin(), idstr.begin() + 1});
-      if (!idstr.empty() && idstr[0] == '5') break;
-      if (absId <= 40) break;
+      genAncestorFlavor = absId;
+      while (genAncestorFlavor >= 10) genAncestorFlavor /= 10;
+      if (genAncestorFlavor == 5 || absId <= 40) break;
     }
     mom = mom->mother();
     ++depth;
   }
 }
+
+namespace {
+const reco::Candidate* findDecayDaughter(const reco::Candidate& parent, int absPdgId) {
+  for (size_t index = 0; index < parent.numberOfDaughters(); ++index) {
+    const auto* daughter = parent.daughter(index);
+    if (daughter && std::abs(daughter->pdgId()) == absPdgId) return daughter;
+  }
+  return nullptr;
+}
+
+std::pair<const reco::Candidate*, const reco::Candidate*> selectDstarDaughters(const reco::Candidate& dstar) {
+  const auto* slow = findDecayDaughter(dstar, 211);
+  if (!slow) return {nullptr, nullptr};
+  for (size_t index = 0; index < dstar.numberOfDaughters(); ++index) {
+    const auto* d0 = dstar.daughter(index);
+    if (d0 && std::abs(d0->pdgId()) == 421 && findDecayDaughter(*d0, 321) && findDecayDaughter(*d0, 211))
+      return {d0, slow};
+  }
+  return {nullptr, nullptr};
+}
+
+}  // namespace
 
 PATCompositeTreeProducer6::D0DaughterSummary PATCompositeTreeProducer6::summarizeD0Daughters(const reco::Candidate* d0) const {
   D0DaughterSummary out;
@@ -383,11 +404,7 @@ void PATCompositeTreeProducer6::resetRecoGenMatch(unsigned int idx) {
   matchGen_D1pdgId_[idx] = invalidInt;
   matchGen_slowPion_dR_[idx] = invalidFloat;
 
-  matchGen_D0Dau1_motherPdgId_[idx] = invalidInt;
   matchGen_D0Dau1_motherNDau_[idx] = invalidInt;
-  matchGen_D0Dau2_motherPdgId_[idx] = invalidInt;
-  matchGen_D0Dau2_motherNDau_[idx] = invalidInt;
-  matchGen_D1_motherPdgId_[idx] = invalidInt;
   matchGen_D1_motherNDau_[idx] = invalidInt;
   matchGen_validDstarChain_[idx] = false;
   matchGen_validD0chain_[idx] = false;
@@ -909,11 +926,7 @@ void PATCompositeTreeProducer6::initTree() {
           PATCompositeNtuple_->Branch("matchGen_D1angle3D_", &matchGen_D1angle3D_, "matchGen_D1angle3D_[candSize]/F");
           PATCompositeNtuple_->Branch("matchGen_D1ancestorId_", &matchGen_D1ancestorId_, "matchGen_D1ancestorId_[candSize]/I");
           PATCompositeNtuple_->Branch("matchGen_D1ancestorFlavor_", &matchGen_D1ancestorFlavor_, "matchGen_D1ancestorFlavor_[candSize]/I");
-          PATCompositeNtuple_->Branch("matchGen_D0Dau1_motherPdgId", &matchGen_D0Dau1_motherPdgId_, "matchGen_D0Dau1_motherPdgId[candSize]/I");
           PATCompositeNtuple_->Branch("matchGen_D0Dau1_motherNDau", &matchGen_D0Dau1_motherNDau_, "matchGen_D0Dau1_motherNDau[candSize]/I");
-          PATCompositeNtuple_->Branch("matchGen_D0Dau2_motherPdgId", &matchGen_D0Dau2_motherPdgId_, "matchGen_D0Dau2_motherPdgId[candSize]/I");
-          PATCompositeNtuple_->Branch("matchGen_D0Dau2_motherNDau", &matchGen_D0Dau2_motherNDau_, "matchGen_D0Dau2_motherNDau[candSize]/I");
-          PATCompositeNtuple_->Branch("matchGen_D1_motherPdgId", &matchGen_D1_motherPdgId_, "matchGen_D1_motherPdgId[candSize]/I");
           PATCompositeNtuple_->Branch("matchGen_D1_motherNDau", &matchGen_D1_motherNDau_, "matchGen_D1_motherNDau[candSize]/I");
           PATCompositeNtuple_->Branch("matchGen_validDstarChain", &matchGen_validDstarChain_, "matchGen_validDstarChain[candSize]/O");
           PATCompositeNtuple_->Branch("matchGen_validD0chain", &matchGen_validD0chain_, "matchGen_validD0chain[candSize]/O");
@@ -1177,6 +1190,16 @@ std::vector<reco::GenParticleRef> PATCompositeTreeProducer6::processGenMatching(
       continue;
     }
 
+    if (!twoLayerDecay_ && std::abs(pid_) == 421) {
+      if (findDecayDaughter(trk, kPdgKaon) && findDecayDaughter(trk, kPdgPion))
+        genRefs.emplace_back(genpars, it);
+      continue;
+    }
+    if (twoLayerDecay_ && std::abs(pid_) == 413) {
+      if (selectDstarDaughters(trk).first) genRefs.emplace_back(genpars, it);
+      continue;
+    }
+
     int dstarGammaCount = 0;
     std::vector<unsigned int> dstarNonGammaIdx;
     dstarNonGammaIdx.reserve(trk.numberOfDaughters());
@@ -1317,6 +1340,8 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
   std::vector<bool> daughterSwap(nCand, false);
   std::vector<const reco::Candidate*> daughterGenKaon(nCand, nullptr);
   std::vector<const reco::Candidate*> daughterGenPion(nCand, nullptr);
+  std::vector<const reco::Candidate*> daughterGenSlowPion;
+  if (useDaughterTrackMatching && twoLayerDecay_) daughterGenSlowPion.resize(nCand);
   if (useDaughterTrackMatching && nCand > 0) {
     edm::Handle<pat::PackedGenParticleCollection> packedGen;
     iEvent.getByToken(tok_packedGenParticle_, packedGen);
@@ -1456,25 +1481,16 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
       if (!genDstar || genDstar != mother(leaves[2]) || std::abs(genDstar->pdgId()) != 413) {
         reject(6); continue;
       }
-      int nD0 = 0, nPi = 0, nOther = 0;
-      for (unsigned int j = 0; j < genDstar->numberOfDaughters(); ++j) {
-        const int id = std::abs(genDstar->daughter(j)->pdgId());
-        if (id == 421) ++nD0;
-        else if (id == 211) ++nPi;
-        else ++nOther;
-      }
-      if (nD0 != 1 || nPi != 1 || nOther) { reject(7); continue; }
-      const auto summary = summarizeD0Daughters(genD0);
-      if (summary.nonGammaCount != 2 || !summary.hasKaon || !summary.hasPion ||
-          summary.gammaCount > 1) { reject(8); continue; }
       const auto* genKaon = id0 == 321 ? leaves[0] : leaves[1];
-      if (genKaon->charge() * leaves[2]->charge() >= 0.) { reject(9); continue; }
       const auto* gen = dynamic_cast<const reco::GenParticle*>(genDstar);
       const auto found = prunedIndex.find(genDstar);
       if (!gen || found == prunedIndex.end()) {
         throw cms::Exception("LogicError") << "Matched D* is absent from pruned GEN particles.";
       }
       daughterGenIndex[i] = found->second;
+      daughterGenKaon[i] = genKaon;
+      daughterGenPion[i] = id0 == 211 ? leaves[0] : leaves[1];
+      daughterGenSlowPion[i] = leaves[2];
       const unsigned int kaonLeg = daughters[0]->mass() > daughters[1]->mass() ? 0 : 1;
       daughterSwap[i] = std::abs(leaves[kaonLeg]->pdgId()) != 321;
       daughterMatchReason[i] = gen->collisionId() == 0 ? 10 : 11;
@@ -1517,38 +1533,35 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
           if (useDaughterTrackMatching && daughterGenIndex[it] < 0) continue;
           const reco::GenParticle* genDStar = useDaughterTrackMatching
               ? &(*genpars)[daughterGenIndex[it]] : genRefs[igen].get();
-          const int idxD0 = (std::abs(genDStar->daughter(0)->pdgId()) == kPdgD0) ? 0 : 1;
-          const reco::GenParticle* genD0Ref = static_cast<const reco::GenParticle*>(genDStar->daughter(idxD0));
-          const reco::GenParticle* genSlowPiRef = static_cast<const reco::GenParticle*>(genDStar->daughter(1 - idxD0));
-          const reco::Candidate* genD0 = genD0Ref;
-          const reco::Candidate* genSlowPi = genSlowPiRef;
-          if (!useDaughterTrackMatching) {
-            const bool passD0Match = matchHadron(recoD0, *genD0, true);
-            const bool passSlowPiMatch = matchHadron(recoSlowPi, *genSlowPi, false);
-            if (!(passD0Match && passSlowPiMatch)) continue;
-          }
-
+          const reco::Candidate* genD0Ref = nullptr;
+          const reco::Candidate* genSlowPiRef = nullptr;
           const reco::Candidate* genKaon = nullptr;
           const reco::Candidate* genPion = nullptr;
-          for (size_t idau = 0; idau < genD0Ref->numberOfDaughters(); ++idau) {
-            const reco::Candidate* dau = genD0Ref->daughter(idau);
-            if (std::abs(dau->pdgId()) == kPdgGamma) continue;
-            if (std::abs(dau->pdgId()) == kPdgKaon && !genKaon) genKaon = dau;
-            if (std::abs(dau->pdgId()) == kPdgPion && !genPion) genPion = dau;
-          }
-          if (!genKaon || !genPion) {
-            continue;
+          if (useDaughterTrackMatching) {
+            genKaon = daughterGenKaon[it];
+            genPion = daughterGenPion[it];
+            genD0Ref = genKaon->mother(0);
+            genSlowPiRef = daughterGenSlowPion[it];
+          } else {
+            const int idxD0 = (std::abs(genDStar->daughter(0)->pdgId()) == kPdgD0) ? 0 : 1;
+            genD0Ref = genDStar->daughter(idxD0);
+            genSlowPiRef = genDStar->daughter(1 - idxD0);
+            if (!matchHadron(recoD0, *genD0Ref, true) || !matchHadron(recoSlowPi, *genSlowPiRef, false)) continue;
+            genKaon = findDecayDaughter(*genD0Ref, kPdgKaon);
+            genPion = findDecayDaughter(*genD0Ref, kPdgPion);
+            if (!genKaon || !genPion) continue;
           }
 
           const auto d0Summary = summarizeD0Daughters(genD0Ref);
           const bool validD0Inclusive = (d0Summary.nonGammaCount == 2 && d0Summary.hasKaon && d0Summary.hasPion);
           const bool validD0StrictNoFSR = (validD0Inclusive && d0Summary.gammaCount == 0);
           matchGen_validD0chain_[it] = validD0StrictNoFSR;
-          // genDStar is from processGenMatching(), so D* topology is already prefiltered there.
-          // inclusive reco-gen match flag (D0 FSR gamma allowed)
-          matchGEN[it] = validD0Inclusive;
-          // strict non-gamma D* chain flag (for dedicated non-gamma studies)
-          matchGen_validDstarChain_[it] = validD0StrictNoFSR;
+          const bool strictDstarChain = useDaughterTrackMatching
+              ? validD0StrictNoFSR && genDStar->numberOfDaughters() == 2 &&
+                    genKaon->charge() * genSlowPiRef->charge() < 0.
+              : validD0StrictNoFSR;
+          matchGen_validDstarChain_[it] = strictDstarChain;
+          matchGEN[it] = useDaughterTrackMatching || validD0Inclusive;
           if (!matchGEN[it]) continue;
           ++nRecoCandidatesMatched_;
 
@@ -1574,16 +1587,18 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
           matchGen_D1y_[it] = genSlowPiRef->rapidity();
           matchGen_D1charge_[it] = genSlowPiRef->charge();
           matchGen_D1pdgId_[it] = genSlowPiRef->pdgId();
-          matchGen_slowPion_dR_[it] = reco::deltaR(*recoSlowPi, *genSlowPi);
-          countDstarGenMatchTail(mass[it] - recoD0->mass(),
-                                 matchGen_validDstarChain_[it],
-                                 isSwap[it],
-                                 matchGen_slowPion_dR_[it]);
-          countDstarTailAncestry(mass[it] - recoD0->mass(),
-                                 recoSlowPi,
-                                 genDStar,
-                                 genSlowPiRef,
-                                 matchGen_slowPion_dR_[it]);
+          matchGen_slowPion_dR_[it] = reco::deltaR(*recoSlowPi, *genSlowPiRef);
+          if (verboseDebug_ || debugDstarTailAncestry_) {
+            countDstarGenMatchTail(mass[it] - recoD0->mass(),
+                                   matchGen_validDstarChain_[it],
+                                   isSwap[it],
+                                   matchGen_slowPion_dR_[it]);
+            countDstarTailAncestry(mass[it] - recoD0->mass(),
+                                   recoSlowPi,
+                                   genDStar,
+                                   genSlowPiRef,
+                                   matchGen_slowPion_dR_[it]);
+          }
           genDca3DValid[it] = computeGenD0Dca3D(*genD0Ref, genDca3D[it]);
           matchGen_D0pT_[it] = genD0Ref->pt();
           matchGen_D0eta_[it] = genD0Ref->eta();
@@ -1621,13 +1636,8 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
           }
 
           const reco::GenParticle* m1 = dynamic_cast<const reco::GenParticle*>(genKaon->mother());
-          const reco::GenParticle* m2 = dynamic_cast<const reco::GenParticle*>(genPion->mother());
           const reco::GenParticle* m3 = dynamic_cast<const reco::GenParticle*>(genSlowPiRef->mother());
-          matchGen_D0Dau1_motherPdgId_[it] = m1 ? m1->pdgId() : -99;
           matchGen_D0Dau1_motherNDau_[it] = m1 ? static_cast<int>(m1->numberOfDaughters()) : -99;
-          matchGen_D0Dau2_motherPdgId_[it] = m2 ? m2->pdgId() : -99;
-          matchGen_D0Dau2_motherNDau_[it] = m2 ? static_cast<int>(m2->numberOfDaughters()) : -99;
-          matchGen_D1_motherPdgId_[it] = m3 ? m3->pdgId() : -99;
           matchGen_D1_motherNDau_[it] = m3 ? static_cast<int>(m3->numberOfDaughters()) : -99;
           if (useDaughterTrackMatching) {
             matchGen_pruned_index[it] = daughterGenIndex[it];
@@ -1735,22 +1745,18 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
                                          d0Summary.hasPion && d0Summary.gammaCount <= 1);
           const bool validD0StrictNoFSR = (validD0Inclusive && d0Summary.gammaCount == 0);
           matchGen_validD0chain_[it] = validD0StrictNoFSR;
-          matchGEN[it] = validD0Inclusive;
-          if (validD0Inclusive) genDca3DValid[it] = computeGenD0Dca3D(*matchedGenD0, genDca3D[it]);
+          matchGEN[it] = useD0DaughterTrackMatching || validD0Inclusive;
+          if (matchGEN[it]) genDca3DValid[it] = computeGenD0Dca3D(*matchedGenD0, genDca3D[it]);
           if (useD0DaughterTrackMatching) {
             matchGen_index[it] = matchedIgen;
             matchGen_pruned_index[it] = daughterGenIndex[it];
             matchGen_collisionId[it] = matchedGenD0->collisionId();
             matchGen_deltaR[it] = reco::deltaR(trk, *matchedGenD0);
             const bool fromHYDJET = matchedGenD0->collisionId() != 0;
-            matchGEN[it] = validD0Inclusive && !fromHYDJET;
-            matchHYDJET[it] = validD0Inclusive && fromHYDJET;
+            matchGEN[it] = !fromHYDJET;
+            matchHYDJET[it] = fromHYDJET;
             const auto* kaonMother = matchedGenKaon->mother();
-            const auto* pionMother = matchedGenPion->mother();
-            matchGen_D0Dau1_motherPdgId_[it] = kaonMother ? kaonMother->pdgId() : -99;
             matchGen_D0Dau1_motherNDau_[it] = kaonMother ? kaonMother->numberOfDaughters() : -99;
-            matchGen_D0Dau2_motherPdgId_[it] = pionMother ? pionMother->pdgId() : -99;
-            matchGen_D0Dau2_motherNDau_[it] = pionMother ? pionMother->numberOfDaughters() : -99;
           }
         }
       }
@@ -2099,6 +2105,7 @@ void PATCompositeTreeProducer6::fillGEN(const edm::Event& iEvent, const edm::Eve
     edm::LogWarning("PAT6GenMatching") << "genRefs size (" << nGenRaw << ") exceeds kMaxGenCand (" << kMaxGenCand << "); truncating.";
   }
   candSize_gen = static_cast<int>(nGen);
+  const bool isDstar = twoLayerDecay_ && std::abs(pid_) == 413;
 
   auto resetGenSlot = [&](unsigned int idx) {
     mass_gen[idx] = kInvalidValue;
@@ -2202,6 +2209,12 @@ void PATCompositeTreeProducer6::fillGEN(const edm::Event& iEvent, const edm::Eve
         }
       }
 
+      if (isDstar && decayInGen_) {
+        const auto daughters = selectDstarDaughters(*theGen);
+        genD0 = daughters.first;
+        genSlowPi = daughters.second;
+      }
+
       if (genD0) {
         gen_D0dca3DValid_[igen] = computeGenD0Dca3D(*genD0, gen_D0dca3D_[igen]);
         gen_D0mass_[igen] = genD0->mass();
@@ -2259,12 +2272,12 @@ void PATCompositeTreeProducer6::fillGEN(const edm::Event& iEvent, const edm::Eve
         gen_D0Dau2_pdgId_[igen] = d0Pion->pdgId();
       }
 
-      const bool d0TopologyOK = genD0 && ((d0GammaCount == 0 && genD0->numberOfDaughters() == 2) ||
-                                          (d0GammaCount == 1 && genD0->numberOfDaughters() == 3));
+      const bool d0TopologyOK = genD0 && genD0->numberOfDaughters() == 2 && d0GammaCount == 0;
       gen_validD0chain_[igen] = (d0TopologyOK && d0NonGammaCount == 2 && d0Kaon && d0Pion);
       gen_validDstarChain_[igen] = (dstarGammaCount == 0 && dstarNonGammaCount == 2 &&
                                     dstarD0Count == 1 && dstarPiCount == 1 &&
-                                    gen_validD0chain_[igen]);
+                                    gen_validD0chain_[igen] &&
+                                    (!isDstar || d0Kaon->charge() * genSlowPi->charge() < 0.));
     } else {
       const reco::Candidate* genD0 = theGen;
       gen_D0dca3DValid_[igen] = computeGenD0Dca3D(*genD0, gen_D0dca3D_[igen]);
@@ -2311,8 +2324,7 @@ void PATCompositeTreeProducer6::fillGEN(const edm::Event& iEvent, const edm::Eve
         gen_D0Dau2_pdgId_[igen] = d0Pion->pdgId();
       }
 
-      const bool d0TopologyOK = ((d0GammaCount == 0 && genD0->numberOfDaughters() == 2) ||
-                                 (d0GammaCount == 1 && genD0->numberOfDaughters() == 3));
+      const bool d0TopologyOK = genD0->numberOfDaughters() == 2 && d0GammaCount == 0;
       gen_validD0chain_[igen] = (d0TopologyOK && d0NonGammaCount == 2 && d0Kaon && d0Pion);
       gen_validDstarChain_[igen] = false;
     }
@@ -2401,7 +2413,7 @@ void PATCompositeTreeProducer6::analyze(const edm::Event& iEvent, const edm::Eve
 }
 
 void PATCompositeTreeProducer6::endJob() {
-  if (!doGenMatching_ || !twoLayerDecay_) return;
+  if (!doGenMatching_ || !twoLayerDecay_ || !(verboseDebug_ || debugDstarTailAncestry_)) return;
 
   static const char* kStageNames[] = {
       "matchGEN inclusive",

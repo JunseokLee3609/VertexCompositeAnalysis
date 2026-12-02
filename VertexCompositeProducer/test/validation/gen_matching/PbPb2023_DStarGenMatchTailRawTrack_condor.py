@@ -55,6 +55,7 @@ process.TFileService.fileName = cms.string(
     f"{_output_dir}/dstar_genmatch_tail_rawtrack_{_job_idx}.root"
 )
 
+process.dStarana_mc.verboseDebug = cms.untracked.bool(True)
 process.MessageLogger.cerr.PAT6GenMatchTail = cms.untracked.PSet(
     limit=cms.untracked.int32(-1)
 )

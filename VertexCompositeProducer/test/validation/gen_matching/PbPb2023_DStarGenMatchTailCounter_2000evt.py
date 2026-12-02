@@ -20,6 +20,7 @@ process.TFileService.fileName = cms.string(
     "VertexCompositeAnalysis/VertexCompositeProducer/test/dstar_genmatch_tail_counter_2000evt.root"
 )
 
+process.dStarana_mc.verboseDebug = cms.untracked.bool(True)
 process.MessageLogger.cerr.PAT6GenMatchTail = cms.untracked.PSet(
     limit=cms.untracked.int32(-1)
 )
