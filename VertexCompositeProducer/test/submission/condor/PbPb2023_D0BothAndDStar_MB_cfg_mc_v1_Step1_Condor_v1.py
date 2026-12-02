@@ -8,14 +8,15 @@ fileToRun = str(sys.argv[py_idx + 1]) if len(sys.argv) > py_idx + 1 else ''
 outputSuffix = sys.argv[py_idx + 2] if len(sys.argv) > py_idx + 2 else 'default'
 subDir = sys.argv[py_idx + 3] if len(sys.argv) > py_idx + 3 else ''
 
-out_base_dir = '/eos/cms/store/group/phys_heavyions/junseok/DstarAnalysis'
+out_base_dir = os.environ.get("VCA_OUTPUT_BASE") or '/eos/cms/store/group/phys_heavyions/junseok/DstarAnalysis'
 out_dir = f"{out_base_dir}/{subDir.strip('/')}" if subDir else out_base_dir
 out_suffix = os.path.basename(str(outputSuffix)).replace('.root', '') or 'default'
-try:
-    os.makedirs(out_dir, exist_ok=True)
-except Exception as e:
-    raise RuntimeError(f"Failed to create output directory: {out_dir} ({e})")
-outfile = f"file:{out_dir}/d0ana_tree_step1_{out_suffix}.root"
+if not out_dir.startswith("root://"):
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+    except Exception as e:
+        raise RuntimeError(f"Failed to create output directory: {out_dir} ({e})")
+outfile = f"{'' if out_dir.startswith('root://') else 'file:'}{out_dir}/d0ana_tree_step1_{out_suffix}.root"
 
 process = cms.Process('ANASKIM', eras.Run3_2023)
 

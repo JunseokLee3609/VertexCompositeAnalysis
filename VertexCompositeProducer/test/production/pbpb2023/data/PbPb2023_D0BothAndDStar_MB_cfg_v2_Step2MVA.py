@@ -1,4 +1,7 @@
+import os
+
 import FWCore.ParameterSet.Config as cms
+from FWCore.ParameterSet.VarParsing import VarParsing
 import FWCore.PythonUtilities.LumiList as LumiList
 from Configuration.StandardSequences.Eras import eras
 from Configuration.ProcessModifiers.pp_on_AA_cff import pp_on_AA
@@ -53,12 +56,19 @@ process.source = cms.Source("PoolSource",
     #fileNames = cms.untracked.vstring("file:step4.root"),
     #fileNames = cms.untracked.vstring("/store/user/junseok/Genproduction/RECO_MINIAOD_DStarKpipiPU_CMSSW_13_2_10_081924_v1/DStarKpipiPU/crab_RECO_MINIAOD_DStarKpipiPU_CMSSW_13_2_10_081924_v1/240819_054039/0001/step4_1619.root"),
 )
+
+options = VarParsing("analysis")
+options.parseArguments()
+if options.inputFiles:
+    process.source.fileNames = cms.untracked.vstring(options.inputFiles)
 process.maxEvents = cms.untracked.PSet(input = cms.untracked.int32(-1))
 # Quick local timing estimate: set this to a small positive number (e.g. 200).
 timingEvents = -1
 if timingEvents > 0:
     process.maxEvents = cms.untracked.PSet(input = cms.untracked.int32(timingEvents))
-process.source.lumisToProcess = LumiList.LumiList(filename = '/eos/user/c/cmsdqm/www/CAF/certification/Collisions23HI/Cert_Collisions2023HI_374288_375823_Golden.json').getVLuminosityBlockRange()
+process.source.lumisToProcess = LumiList.LumiList(filename = os.path.join(os.environ["CMSSW_BASE"], "src",
+        "VertexCompositeAnalysis", "VertexCompositeProducer", "test", "JSON",
+        "Cert_Collisions2023HI_374288_375823_Golden.json")).getVLuminosityBlockRange()
 
 # Set the global tag
 process.load('Configuration.StandardSequences.FrontierConditions_GlobalTag_cff')

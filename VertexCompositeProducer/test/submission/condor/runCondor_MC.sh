@@ -1,7 +1,14 @@
 #!/bin/bash
+set -e
+
+release_dir="${CMSSW_BASE:?Activate the CMSSW release before submitting Condor jobs}"
 export SCRAM_ARCH=el8_amd64_gcc11
 source /cvmfs/cms.cern.ch/cmsset_default.sh
-cd /afs/cern.ch/user/j/junseok/analysis/dstarana/vertexcomposite/CMSSW_13_2_11/src/VertexCompositeAnalysis/VertexCompositeProducer/test/submission/condor
-eval `scramv1 runtime -sh`
-export X509_USER_PROXY=myProxy
+pushd "$release_dir/src" >/dev/null
+eval "$(scram runtime -sh)"
+popd >/dev/null
+
+if [[ -f "$PWD/myProxy" ]]; then
+  export X509_USER_PROXY="$PWD/myProxy"
+fi
 exec "$@"

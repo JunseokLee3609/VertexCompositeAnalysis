@@ -10,6 +10,8 @@ if [[ $# -lt 2 ]]; then
   exit 1
 fi
 
+: "${CMSSW_BASE:?Activate the CMSSW release before submitting Condor jobs}"
+
 mode="$1"
 list_in="$2"
 flavour="${3:-tomorrow}"
@@ -134,6 +136,7 @@ fi
 condor_submit -terse - <<EOF
 universe    = vanilla
 executable  = ${executable}
+getenv      = CMSSW_BASE, VCA_OUTPUT_BASE
 
 py_script = ${py_script}
 

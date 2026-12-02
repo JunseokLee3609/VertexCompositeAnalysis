@@ -1,3 +1,5 @@
+import os
+
 from WMCore.Configuration import Configuration
 
 config = Configuration()
@@ -29,15 +31,15 @@ config.Data.unitsPerJob = 1
 config.Data.splitting = 'FileBased'
 config.Data.runRange = '375513'
 #config.Data.outLFNDirBase = '/store/group/phys_heavyions/junseok/DStarAna/Data/%s' % (config.General.requestName)
-config.Data.outLFNDirBase = '/store/user/junseok/Run3_2023/Data/SkimMVA/%s' % (config.General.requestName)
+config.Data.outLFNDirBase = os.environ.get("VCA_CRAB_OUT_LFN_DIR") or '/store/user/junseok/Run3_2023/Data/SkimMVA/%s' % (config.General.requestName)
 config.Data.publication = False
 config.Data.totalUnits = -1
 #config.Data.lumiMask = '/afs/cern.ch/cms/CAF/CMSCOMM/COMM_DQM/certification/Collisions18/HI/PromptReco/Cert_326381-327564_HI_PromptReco_Collisions18_JSON_HF_and_MuonPhys.txt'
-config.Data.lumiMask = '/eos/cms/store/group/phys_heavyions/soohwan/Cert_Collisions2023HI_374288_375823_Golden_RandomPartsFor100MTraining.json'
+config.Data.lumiMask = os.environ.get("VCA_CRAB_LUMI_MASK") or '/eos/cms/store/group/phys_heavyions/soohwan/Cert_Collisions2023HI_374288_375823_Golden_RandomPartsFor100MTraining.json'
 
 config.section_('Site')
 #config.Site.storageSite = 'T2_CH_CERN'
-config.Site.storageSite = 'T3_KR_KNU'
+config.Site.storageSite = os.environ.get("VCA_CRAB_STORAGE_SITE") or 'T3_KR_KNU'
 #config.Site.storageSite = 'T2_KR_KISTI'
 #config.Site.whitelist = [ 'T2_US_*', 'T2_IT_*', 'T2_KR_*' ]
 config.Site.ignoreGlobalBlacklist=True

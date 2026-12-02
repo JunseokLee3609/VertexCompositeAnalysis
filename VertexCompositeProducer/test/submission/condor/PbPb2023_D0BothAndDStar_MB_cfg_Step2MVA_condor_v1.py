@@ -29,8 +29,8 @@ if list_subdir_clean == '__NO_LIST_SUBDIR__':
 if not common_subdir_clean and not list_subdir_clean:
     list_subdir_clean = 'HIPhysicsRawPrime12'
 
-legacy_out_base_dir = 'root://cluster142.knu.ac.kr//store/user/junseok/DstarAnalysis'
-prefixed_out_base_dir = 'root://cluster142.knu.ac.kr//store/user/junseok'
+legacy_out_base_dir = os.environ.get("VCA_OUTPUT_BASE") or 'root://cluster142.knu.ac.kr//store/user/junseok/DstarAnalysis'
+prefixed_out_base_dir = os.environ.get("VCA_OUTPUT_BASE") or 'root://cluster142.knu.ac.kr//store/user/junseok'
 if common_subdir_clean:
     out_dir_parts = [common_subdir_clean, list_subdir_clean]
     out_base_dir = prefixed_out_base_dir
@@ -101,7 +101,9 @@ process.source = cms.Source("PoolSource",
 process.maxEvents = cms.untracked.PSet(input = cms.untracked.int32(-1))
 # Quick local timing estimate: set this to a small positive number (e.g. 200).
 
-process.source.lumisToProcess = LumiList.LumiList(filename = '/eos/user/c/cmsdqm/www/CAF/certification/Collisions23HI/Cert_Collisions2023HI_374288_375823_Golden.json').getVLuminosityBlockRange()
+process.source.lumisToProcess = LumiList.LumiList(filename = os.path.join(os.environ["CMSSW_BASE"], "src",
+        "VertexCompositeAnalysis", "VertexCompositeProducer", "test", "JSON",
+        "Cert_Collisions2023HI_374288_375823_Golden.json")).getVLuminosityBlockRange()
 # Set the global tag
 process.load('Configuration.StandardSequences.FrontierConditions_GlobalTag_cff')
 process.GlobalTag.globaltag = cms.string('132X_dataRun3_Prompt_v7')

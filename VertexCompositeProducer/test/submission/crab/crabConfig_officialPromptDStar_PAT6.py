@@ -1,3 +1,5 @@
+import os
+
 from WMCore.Configuration import Configuration
 
 
@@ -30,8 +32,8 @@ config.Data.splitting = "FileBased"
 config.Data.unitsPerJob = 1
 config.Data.totalUnits = -1
 config.Data.ignoreLocality = False
-config.Data.outLFNDirBase = "/store/user/junseok/DStarMC/%s" % request_name
+config.Data.outLFNDirBase = os.environ.get("VCA_CRAB_OUT_LFN_DIR") or "/store/user/junseok/DStarMC/%s" % request_name
 config.Data.publication = False
 
 config.section_("Site")
-config.Site.storageSite = "T3_KR_KNU"
+config.Site.storageSite = os.environ.get("VCA_CRAB_STORAGE_SITE") or "T3_KR_KNU"

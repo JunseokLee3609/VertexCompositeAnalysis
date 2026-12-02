@@ -1,6 +1,8 @@
 universe    = vanilla
 executable  = runCondor_MC.sh
 
+getenv      = CMSSW_BASE, VCA_OUTPUT_BASE
+
 py_script = PbPb2023_D0BothAndDStar_MB_cfg_mc_Step2MVA_Condor_v1.py
 
 arguments   = cmsRun $(py_script) $(inFName) $(idx) $(subdir)

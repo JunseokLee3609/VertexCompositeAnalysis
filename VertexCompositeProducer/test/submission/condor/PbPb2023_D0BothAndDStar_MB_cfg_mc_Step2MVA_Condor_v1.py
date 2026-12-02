@@ -21,8 +21,8 @@ list_subdir_clean = str(listSubDir).strip('/')
 if list_subdir_clean == '__NO_LIST_SUBDIR__':
     list_subdir_clean = ''
 
-legacy_out_base_dir = 'root://cluster142.knu.ac.kr//store/user/junseok/DstarAnalysis'
-prefixed_out_base_dir = 'root://cluster142.knu.ac.kr//store/user/junseok'
+legacy_out_base_dir = os.environ.get("VCA_OUTPUT_BASE") or 'root://cluster142.knu.ac.kr//store/user/junseok/DstarAnalysis'
+prefixed_out_base_dir = os.environ.get("VCA_OUTPUT_BASE") or 'root://cluster142.knu.ac.kr//store/user/junseok'
 if common_subdir_clean:
     out_dir_parts = [common_subdir_clean, list_subdir_clean]
     out_base_dir = prefixed_out_base_dir
@@ -262,7 +262,7 @@ process.generalDStarCandidatesNew.dPtCut = cms.double(4.5)
 #process.generalDStarCandidatesNew.alphaCut = cms.double(1)
 #process.generalDStarCandidatesNew.alpha2DCut = cms.double(1)
 #process.generalDStarCandidatesNew.dauLongImpactSigCut = cms.double(0.0)
-#process.generalDStarCandidatesNew.dauTransImpactSigCut = cms.double(0.0)# it will be cut of by 3 in selector 
+#process.generalDStarCandidatesNew.dauTransImpactSigCut = cms.double(0.0)# it will be cut of by 3 in selector
 #process.generalD0CandidatesNew = process.generalD0Candidates.clone()
 ##process.generalD0CandidatesNew.trkPtSumCut = cms.double(1.6)
 ##process.generalD0CandidatesNew.trkEtaDiffCut = cms.double(2.0)
@@ -292,7 +292,7 @@ process.generalDStarCandidatesNew.dPtCut = cms.double(4.5)
 ##process.generalDStarCandidatesNew.alphaCut = cms.double(1)
 ##process.generalDStarCandidatesNew.alpha2DCut = cms.double(1)
 #process.generalDStarCandidatesNew.dauLongImpactSigCut = cms.double(0.0)
-#process.generalDStarCandidatesNew.dauTransImpactSigCut = cms.double(0.0)# it will be cut of by 3 in selector 
+#process.generalDStarCandidatesNew.dauTransImpactSigCut = cms.double(0.0)# it will be cut of by 3 in selector
 
 
 process.d0rereco_step = cms.Path( process.eventFilter_HM * process.generalD0CandidatesNew)
@@ -408,7 +408,7 @@ process.eventinfoana.triggerPathNames = cms.untracked.vstring(
 process.eventinfoana.eventFilterNames = cms.untracked.vstring(
     'Flag_colEvtSel',
     'Flag_hfCoincFilter',
-    'Flag_primaryVertexFilter', 
+    'Flag_primaryVertexFilter',
     )
 process.centralityPath = cms.Path(process.cent_seq)
 process.eventinfoana.triggerFilterNames = cms.untracked.vstring()

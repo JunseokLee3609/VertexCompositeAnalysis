@@ -40,7 +40,7 @@ outputSuffix = os.path.basename(outputSuffix).replace(".root", "") or "default"
 if not subDir:
     subDir = "" if isMC else "HIPhysicsRawPrime12"
 
-out_base_dir = "root://cluster142.knu.ac.kr//store/user/junseok/DstarAnalysis"
+out_base_dir = os.environ.get("VCA_OUTPUT_BASE") or "root://cluster142.knu.ac.kr//store/user/junseok/DstarAnalysis"
 sub_dir_clean = str(subDir).strip("/")
 is_remote_out = out_base_dir.startswith("root://")
 outDir = f"{out_base_dir}/{sub_dir_clean}" if sub_dir_clean else out_base_dir
@@ -106,7 +106,9 @@ process.source = cms.Source(
 process.maxEvents = cms.untracked.PSet(input=cms.untracked.int32(-1))
 if not isMC:
     process.source.lumisToProcess = LumiList.LumiList(
-        filename="/eos/user/c/cmsdqm/www/CAF/certification/Collisions23HI/Cert_Collisions2023HI_374288_375823_Golden.json"
+        filename=os.path.join(os.environ["CMSSW_BASE"], "src",
+        "VertexCompositeAnalysis", "VertexCompositeProducer", "test", "JSON",
+        "Cert_Collisions2023HI_374288_375823_Golden.json")
     ).getVLuminosityBlockRange()
 
 process.load("Configuration.StandardSequences.FrontierConditions_GlobalTag_cff")
