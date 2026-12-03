@@ -537,12 +537,14 @@ void PATCompositeTreeProducer6::processCentralityInfo(const edm::Event& iEvent) 
   ZDCMinus = cent->zdcSumMinus();
 }
 void PATCompositeTreeProducer6::processEventPlaneInfo(const edm::Event& iEvent) {
-  if (!isEventPlane_ || !hasEventplaneSrcToken_) return;
+  if (!isEventPlane_) return;
 
   constexpr float kInvalid = -99.f;
 
   edm::Handle<reco::EvtPlaneCollection> eventplanes;
-  iEvent.getByToken(tok_eventplaneSrc_, eventplanes);
+  if (hasEventplaneSrcToken_) {
+    iEvent.getByToken(tok_eventplaneSrc_, eventplanes);
+  }
   const bool hasEP = eventplanes.isValid() && eventplanes->size() > 11;
 
   struct PlaneOutput {
