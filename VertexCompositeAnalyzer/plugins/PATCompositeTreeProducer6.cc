@@ -1,11 +1,12 @@
 #include "VertexCompositeAnalysis/VertexCompositeAnalyzer/plugins/PATCompositeTreeProducer6.h"
 
+#include "VertexCompositeAnalysis/VertexCompositeAnalyzer/plugins/GenTrackMatcher.h"
+
 #include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
 #include <limits>
-#include <map>
 #include <unordered_map>
 #include <unordered_set>
 #include <numeric>
@@ -99,8 +100,6 @@ PATCompositeTreeProducer6::PATCompositeTreeProducer6(const edm::ParameterSet& iC
       candSize_gen(0),
       nEventsProcessed_(0),
       nEventsFillRECO_(0),
-      nRecoCandidatesProcessed_(0),
-      nRecoCandidatesMatched_(0),
       nEventsFillGEN_(0),
       dstarTailAncestryPrintCount_(0) {
   for (auto& stage : dstarGenMatchTailCounts_) {
@@ -546,148 +545,48 @@ void PATCompositeTreeProducer6::processEventPlaneInfo(const edm::Event& iEvent) 
   iEvent.getByToken(tok_eventplaneSrc_, eventplanes);
   const bool hasEP = eventplanes.isValid() && eventplanes->size() > 11;
 
-  // Event plane angles (flat)
-  ephfmAngle[0] = (hasEP ? (*eventplanes)[0].angle(2) : kInvalid);
-  ephfmAngle[1] = (hasEP ? (*eventplanes)[6].angle(2) : kInvalid);
-  ephfpAngle[0] = (hasEP ? (*eventplanes)[1].angle(2) : kInvalid);
-  ephfpAngle[1] = (hasEP ? (*eventplanes)[7].angle(2) : kInvalid);
-  ephfAngle[0] = (hasEP ? (*eventplanes)[2].angle(2) : kInvalid);
-  ephfAngle[1] = (hasEP ? (*eventplanes)[8].angle(2) : kInvalid);
-
-  // Tracker event plane angles (flat)
-  eptrackmidAngle[0] = (hasEP ? (*eventplanes)[3].angle(2) : kInvalid);
-  eptrackmidAngle[1] = (hasEP ? (*eventplanes)[9].angle(2) : kInvalid);
-  eptrackpAngle[0] = (hasEP ? (*eventplanes)[4].angle(2) : kInvalid);
-  eptrackpAngle[1] = (hasEP ? (*eventplanes)[10].angle(2) : kInvalid);
-  eptrackmAngle[0] = (hasEP ? (*eventplanes)[5].angle(2) : kInvalid);
-  eptrackmAngle[1] = (hasEP ? (*eventplanes)[11].angle(2) : kInvalid);
-
-  // Tracker event plane angles (off)
-  eptrackmidAngleoff[0] = (hasEP ? (*eventplanes)[3].angle(1) : kInvalid);
-  eptrackmidAngleoff[1] = (hasEP ? (*eventplanes)[9].angle(1) : kInvalid);
-  eptrackpAngleoff[0] = (hasEP ? (*eventplanes)[4].angle(1) : kInvalid);
-  eptrackpAngleoff[1] = (hasEP ? (*eventplanes)[10].angle(1) : kInvalid);
-  eptrackmAngleoff[0] = (hasEP ? (*eventplanes)[5].angle(1) : kInvalid);
-  eptrackmAngleoff[1] = (hasEP ? (*eventplanes)[11].angle(1) : kInvalid);
-
-  // Tracker event plane angles (raw)
-  eptrackmidAngleRaw[0] = (hasEP ? (*eventplanes)[3].angle(0) : kInvalid);
-  eptrackmidAngleRaw[1] = (hasEP ? (*eventplanes)[9].angle(0) : kInvalid);
-  eptrackpAngleRaw[0] = (hasEP ? (*eventplanes)[4].angle(0) : kInvalid);
-  eptrackpAngleRaw[1] = (hasEP ? (*eventplanes)[10].angle(0) : kInvalid);
-  eptrackmAngleRaw[0] = (hasEP ? (*eventplanes)[5].angle(0) : kInvalid);
-  eptrackmAngleRaw[1] = (hasEP ? (*eventplanes)[11].angle(0) : kInvalid);
-
-  // Event plane angles (off)
-  ephfAngleoff[0] = (hasEP ? (*eventplanes)[2].angle(1) : kInvalid);
-  ephfAngleoff[1] = (hasEP ? (*eventplanes)[8].angle(1) : kInvalid);
-  ephfmAngleoff[0] = (hasEP ? (*eventplanes)[0].angle(1) : kInvalid);
-  ephfmAngleoff[1] = (hasEP ? (*eventplanes)[6].angle(1) : kInvalid);
-  ephfpAngleoff[0] = (hasEP ? (*eventplanes)[1].angle(1) : kInvalid);
-  ephfpAngleoff[1] = (hasEP ? (*eventplanes)[7].angle(1) : kInvalid);
-
-  // Event plane angles (raw)
-  ephfAngleRaw[0] = (hasEP ? (*eventplanes)[2].angle(0) : kInvalid);
-  ephfAngleRaw[1] = (hasEP ? (*eventplanes)[8].angle(0) : kInvalid);
-  ephfmAngleRaw[0] = (hasEP ? (*eventplanes)[0].angle(0) : kInvalid);
-  ephfmAngleRaw[1] = (hasEP ? (*eventplanes)[6].angle(0) : kInvalid);
-  ephfpAngleRaw[0] = (hasEP ? (*eventplanes)[1].angle(0) : kInvalid);
-  ephfpAngleRaw[1] = (hasEP ? (*eventplanes)[7].angle(0) : kInvalid);
-
-  // Q vectors
-  ephfmQ[0] = (hasEP ? (*eventplanes)[0].q(2) : kInvalid);
-  ephfmQ[1] = (hasEP ? (*eventplanes)[6].q(2) : kInvalid);
-  ephfpQ[0] = (hasEP ? (*eventplanes)[1].q(2) : kInvalid);
-  ephfpQ[1] = (hasEP ? (*eventplanes)[7].q(2) : kInvalid);
-  ephfQ[0] = (hasEP ? (*eventplanes)[2].q(2) : kInvalid);
-  ephfQ[1] = (hasEP ? (*eventplanes)[8].q(2) : kInvalid);
-  eptrackmidQ[0] = (hasEP ? (*eventplanes)[3].q(2) : kInvalid);
-  eptrackmidQ[1] = (hasEP ? (*eventplanes)[9].q(2) : kInvalid);
-  eptrackpQ[0] = (hasEP ? (*eventplanes)[4].q(2) : kInvalid);
-  eptrackpQ[1] = (hasEP ? (*eventplanes)[10].q(2) : kInvalid);
-  eptrackmQ[0] = (hasEP ? (*eventplanes)[5].q(2) : kInvalid);
-  eptrackmQ[1] = (hasEP ? (*eventplanes)[11].q(2) : kInvalid);
-
-  // sumw
-  ephfmSumWSub[0] = (hasEP ? (*eventplanes)[0].sumw() : kInvalid);
-  ephfmSumWSub[1] = (hasEP ? (*eventplanes)[6].sumw() : kInvalid);
-  ephfpSumWSub[0] = (hasEP ? (*eventplanes)[1].sumw() : kInvalid);
-  ephfpSumWSub[1] = (hasEP ? (*eventplanes)[7].sumw() : kInvalid);
-  ephfSumWSub[0] = (hasEP ? (*eventplanes)[2].sumw() : kInvalid);
-  ephfSumWSub[1] = (hasEP ? (*eventplanes)[8].sumw() : kInvalid);
-  eptrackmidSumWSub[0] = (hasEP ? (*eventplanes)[3].sumw() : kInvalid);
-  eptrackmidSumWSub[1] = (hasEP ? (*eventplanes)[9].sumw() : kInvalid);
-  eptrackpSumW[0] = (hasEP ? (*eventplanes)[4].sumw() : kInvalid);
-  eptrackpSumW[1] = (hasEP ? (*eventplanes)[10].sumw() : kInvalid);
-  eptrackmSumW[0] = (hasEP ? (*eventplanes)[5].sumw() : kInvalid);
-  eptrackmSumW[1] = (hasEP ? (*eventplanes)[11].sumw() : kInvalid);
-
-  // sumCos/sumSin/sumPtOrEt
-  ephfmsumCosRaw[0] = (hasEP ? (*eventplanes)[0].sumCos(0) : kInvalid);
-  ephfmsumCosRaw[1] = (hasEP ? (*eventplanes)[6].sumCos(0) : kInvalid);
-  ephfmsumSinRaw[0] = (hasEP ? (*eventplanes)[0].sumSin(0) : kInvalid);
-  ephfmsumSinRaw[1] = (hasEP ? (*eventplanes)[6].sumSin(0) : kInvalid);
-  ephfmsumCos[0] = (hasEP ? (*eventplanes)[0].sumCos(2) : kInvalid);
-  ephfmsumCos[1] = (hasEP ? (*eventplanes)[6].sumCos(2) : kInvalid);
-  ephfmsumSin[0] = (hasEP ? (*eventplanes)[0].sumSin(2) : kInvalid);
-  ephfmsumSin[1] = (hasEP ? (*eventplanes)[6].sumSin(2) : kInvalid);
-  ephfmsumPtOrEt[0] = (hasEP ? (*eventplanes)[0].sumPtOrEt() : kInvalid);
-  ephfmsumPtOrEt[1] = (hasEP ? (*eventplanes)[6].sumPtOrEt() : kInvalid);
-
-  ephfpsumCosRaw[0] = (hasEP ? (*eventplanes)[1].sumCos(0) : kInvalid);
-  ephfpsumCosRaw[1] = (hasEP ? (*eventplanes)[7].sumCos(0) : kInvalid);
-  ephfpsumSinRaw[0] = (hasEP ? (*eventplanes)[1].sumSin(0) : kInvalid);
-  ephfpsumSinRaw[1] = (hasEP ? (*eventplanes)[7].sumSin(0) : kInvalid);
-  ephfpsumCos[0] = (hasEP ? (*eventplanes)[1].sumCos(2) : kInvalid);
-  ephfpsumCos[1] = (hasEP ? (*eventplanes)[7].sumCos(2) : kInvalid);
-  ephfpsumSin[0] = (hasEP ? (*eventplanes)[1].sumSin(2) : kInvalid);
-  ephfpsumSin[1] = (hasEP ? (*eventplanes)[7].sumSin(2) : kInvalid);
-  ephfpsumPtOrEt[0] = (hasEP ? (*eventplanes)[1].sumPtOrEt() : kInvalid);
-  ephfpsumPtOrEt[1] = (hasEP ? (*eventplanes)[7].sumPtOrEt() : kInvalid);
-
-  ephfsumCosRaw[0] = (hasEP ? (*eventplanes)[2].sumCos(0) : kInvalid);
-  ephfsumCosRaw[1] = (hasEP ? (*eventplanes)[8].sumCos(0) : kInvalid);
-  ephfsumSinRaw[0] = (hasEP ? (*eventplanes)[2].sumSin(0) : kInvalid);
-  ephfsumSinRaw[1] = (hasEP ? (*eventplanes)[8].sumSin(0) : kInvalid);
-  ephfsumSin[0] = (hasEP ? (*eventplanes)[2].sumSin(2) : kInvalid);
-  ephfsumSin[1] = (hasEP ? (*eventplanes)[8].sumSin(2) : kInvalid);
-  ephfsumCos[0] = (hasEP ? (*eventplanes)[2].sumCos(2) : kInvalid);
-  ephfsumCos[1] = (hasEP ? (*eventplanes)[8].sumCos(2) : kInvalid);
-  ephfsumPtOrEt[0] = (hasEP ? (*eventplanes)[2].sumPtOrEt() : kInvalid);
-  ephfsumPtOrEt[1] = (hasEP ? (*eventplanes)[8].sumPtOrEt() : kInvalid);
-
-  eptrackmidSumCosRaw[0] = (hasEP ? (*eventplanes)[3].sumCos(0) : kInvalid);
-  eptrackmidSumCosRaw[1] = (hasEP ? (*eventplanes)[9].sumCos(0) : kInvalid);
-  eptrackmidSumSinRaw[0] = (hasEP ? (*eventplanes)[3].sumSin(0) : kInvalid);
-  eptrackmidSumSinRaw[1] = (hasEP ? (*eventplanes)[9].sumSin(0) : kInvalid);
-  eptrackmidSumCos[0] = (hasEP ? (*eventplanes)[3].sumCos(2) : kInvalid);
-  eptrackmidSumCos[1] = (hasEP ? (*eventplanes)[9].sumCos(2) : kInvalid);
-  eptrackmidSumSin[0] = (hasEP ? (*eventplanes)[3].sumSin(2) : kInvalid);
-  eptrackmidSumSin[1] = (hasEP ? (*eventplanes)[9].sumSin(2) : kInvalid);
-  eptrackmidSumPtOrEt[0] = (hasEP ? (*eventplanes)[3].sumPtOrEt() : kInvalid);
-  eptrackmidSumPtOrEt[1] = (hasEP ? (*eventplanes)[9].sumPtOrEt() : kInvalid);
-
-  eptrackpSumCosRaw[0] = (hasEP ? (*eventplanes)[4].sumCos(0) : kInvalid);
-  eptrackpSumCosRaw[1] = (hasEP ? (*eventplanes)[10].sumCos(0) : kInvalid);
-  eptrackpSumSinRaw[0] = (hasEP ? (*eventplanes)[4].sumSin(0) : kInvalid);
-  eptrackpSumSinRaw[1] = (hasEP ? (*eventplanes)[10].sumSin(0) : kInvalid);
-  eptrackpSumCos[0] = (hasEP ? (*eventplanes)[4].sumCos(2) : kInvalid);
-  eptrackpSumCos[1] = (hasEP ? (*eventplanes)[10].sumCos(2) : kInvalid);
-  eptrackpSumSin[0] = (hasEP ? (*eventplanes)[4].sumSin(2) : kInvalid);
-  eptrackpSumSin[1] = (hasEP ? (*eventplanes)[10].sumSin(2) : kInvalid);
-  eptrackpSumPtOrEt[0] = (hasEP ? (*eventplanes)[4].sumPtOrEt() : kInvalid);
-  eptrackpSumPtOrEt[1] = (hasEP ? (*eventplanes)[10].sumPtOrEt() : kInvalid);
-
-  eptrackmSumCosRaw[0] = (hasEP ? (*eventplanes)[5].sumCos(0) : kInvalid);
-  eptrackmSumCosRaw[1] = (hasEP ? (*eventplanes)[11].sumCos(0) : kInvalid);
-  eptrackmSumSinRaw[0] = (hasEP ? (*eventplanes)[5].sumSin(0) : kInvalid);
-  eptrackmSumSinRaw[1] = (hasEP ? (*eventplanes)[11].sumSin(0) : kInvalid);
-  eptrackmSumCos[0] = (hasEP ? (*eventplanes)[5].sumCos(2) : kInvalid);
-  eptrackmSumCos[1] = (hasEP ? (*eventplanes)[11].sumCos(2) : kInvalid);
-  eptrackmSumSin[0] = (hasEP ? (*eventplanes)[5].sumSin(2) : kInvalid);
-  eptrackmSumSin[1] = (hasEP ? (*eventplanes)[11].sumSin(2) : kInvalid);
-  eptrackmSumPtOrEt[0] = (hasEP ? (*eventplanes)[5].sumPtOrEt() : kInvalid);
-  eptrackmSumPtOrEt[1] = (hasEP ? (*eventplanes)[11].sumPtOrEt() : kInvalid);
+  struct PlaneOutput {
+    std::array<unsigned int, 2> source;
+    float (&flat)[2];
+    float (&offset)[2];
+    float (&raw)[2];
+    float (&q)[2];
+    float (&sumW)[2];
+    float (&cosRaw)[2];
+    float (&sinRaw)[2];
+    float (&cosFlat)[2];
+    float (&sinFlat)[2];
+    float (&sumPtOrEt)[2];
+  };
+  const PlaneOutput outputs[] = {
+      {{{0, 6}}, ephfmAngle, ephfmAngleoff, ephfmAngleRaw, ephfmQ, ephfmSumWSub,
+               ephfmsumCosRaw, ephfmsumSinRaw, ephfmsumCos, ephfmsumSin, ephfmsumPtOrEt},
+      {{{1, 7}}, ephfpAngle, ephfpAngleoff, ephfpAngleRaw, ephfpQ, ephfpSumWSub,
+               ephfpsumCosRaw, ephfpsumSinRaw, ephfpsumCos, ephfpsumSin, ephfpsumPtOrEt},
+      {{{2, 8}}, ephfAngle, ephfAngleoff, ephfAngleRaw, ephfQ, ephfSumWSub,
+               ephfsumCosRaw, ephfsumSinRaw, ephfsumCos, ephfsumSin, ephfsumPtOrEt},
+      {{{3, 9}}, eptrackmidAngle, eptrackmidAngleoff, eptrackmidAngleRaw, eptrackmidQ, eptrackmidSumWSub,
+               eptrackmidSumCosRaw, eptrackmidSumSinRaw, eptrackmidSumCos, eptrackmidSumSin, eptrackmidSumPtOrEt},
+      {{{4, 10}}, eptrackpAngle, eptrackpAngleoff, eptrackpAngleRaw, eptrackpQ, eptrackpSumW,
+               eptrackpSumCosRaw, eptrackpSumSinRaw, eptrackpSumCos, eptrackpSumSin, eptrackpSumPtOrEt},
+      {{{5, 11}}, eptrackmAngle, eptrackmAngleoff, eptrackmAngleRaw, eptrackmQ, eptrackmSumW,
+               eptrackmSumCosRaw, eptrackmSumSinRaw, eptrackmSumCos, eptrackmSumSin, eptrackmSumPtOrEt}
+  };
+  for (const auto& output : outputs) {
+    for (size_t order = 0; order < output.source.size(); ++order) {
+      const auto* plane = hasEP ? &(*eventplanes)[output.source[order]] : nullptr;
+      output.flat[order] = plane ? plane->angle(2) : kInvalid;
+      output.offset[order] = plane ? plane->angle(1) : kInvalid;
+      output.raw[order] = plane ? plane->angle(0) : kInvalid;
+      output.q[order] = plane ? plane->q(2) : kInvalid;
+      output.sumW[order] = plane ? plane->sumw() : kInvalid;
+      output.cosRaw[order] = plane ? plane->sumCos(0) : kInvalid;
+      output.sinRaw[order] = plane ? plane->sumSin(0) : kInvalid;
+      output.cosFlat[order] = plane ? plane->sumCos(2) : kInvalid;
+      output.sinFlat[order] = plane ? plane->sumSin(2) : kInvalid;
+      output.sumPtOrEt[order] = plane ? plane->sumPtOrEt() : kInvalid;
+    }
+  }
 }
 
 void PATCompositeTreeProducer6::processRunInfo(const edm::Event& iEvent) {
@@ -1349,84 +1248,9 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
       throw cms::Exception("ProductNotFound")
           << "D0/D* daughter-track matching requires pruned and packed GEN particles.";
     }
-    struct GenTrack {
-      const reco::Candidate* particle;
-    };
-    std::vector<GenTrack> pool;
-    std::unordered_set<unsigned int> represented;
+    patcomp::GenTrackMatcher matcher(*genpars, *packedGen, deltaR_, maxGenDeltaPtRel_);
     std::unordered_map<const reco::Candidate*, int> prunedIndex;
     for (unsigned int i = 0; i < genpars->size(); ++i) prunedIndex[&(*genpars)[i]] = i;
-    auto isHadron = [](int id) {
-      id = std::abs(id);
-      return id == 211 || id == 321 || id == 2212;
-    };
-    for (const auto& particle : *packedGen) {
-      if (particle.charge() == 0) continue;
-      const auto ref = particle.lastPrunedRef();
-      if (ref.isNonnull() && ref.isAvailable() && ref->status() == 1) {
-        represented.insert(ref.key());
-        if (isHadron(ref->pdgId())) pool.push_back({ref.get()});
-      } else if (isHadron(particle.pdgId())) {
-        pool.push_back({&particle});
-      }
-    }
-    for (unsigned int i = 0; i < genpars->size(); ++i) {
-      const auto& particle = (*genpars)[i];
-      if (particle.status() == 1 && particle.charge() != 0 &&
-          isHadron(particle.pdgId()) && !represented.count(i)) {
-        pool.push_back({&particle});
-      }
-    }
-
-    constexpr int nPhi = 180;
-    const double twoPi = 2. * std::acos(-1.);
-    std::map<std::pair<int, int>, std::vector<unsigned int>> cells;
-    auto phiCell = [&](double phi) {
-      double wrapped = std::fmod(phi, twoPi);
-      if (wrapped < 0.) wrapped += twoPi;
-      return std::min(nPhi - 1, static_cast<int>(wrapped / twoPi * nPhi));
-    };
-    for (unsigned int i = 0; i < pool.size(); ++i) {
-      const auto* particle = pool[i].particle;
-      if (!std::isfinite(particle->eta()) || !std::isfinite(particle->phi())) continue;
-      cells[{static_cast<int>(std::floor(particle->eta() / .04)), phiCell(particle->phi())}].push_back(i);
-    }
-    const int etaSpan = static_cast<int>(std::ceil(deltaR_ / .04));
-    const int phiSpan = static_cast<int>(std::ceil(deltaR_ / (twoPi / nPhi)));
-    std::unordered_map<const reco::Track*, int> selected;
-    auto nearestGen = [&](const reco::Track* track) -> int {
-      if (!track) return -1;
-      const auto cached = selected.find(track);
-      if (cached != selected.end()) return cached->second;
-      int best = -1;
-      double bestDistance = deltaR_ * deltaR_;
-      std::vector<unsigned int> nearby;
-      if (std::isfinite(track->eta()) && std::isfinite(track->phi()) && track->pt() > 0.) {
-        const int eta = static_cast<int>(std::floor(track->eta() / .04));
-        const int phi = phiCell(track->phi());
-        for (int de = -etaSpan; de <= etaSpan; ++de) {
-          for (int dp = -phiSpan; dp <= phiSpan; ++dp) {
-            const auto found = cells.find({eta + de, (phi + dp + nPhi) % nPhi});
-            if (found != cells.end()) nearby.insert(nearby.end(), found->second.begin(), found->second.end());
-          }
-        }
-        std::sort(nearby.begin(), nearby.end());
-        for (unsigned int i : nearby) {
-          const auto* particle = pool[i].particle;
-          if (particle->charge() != track->charge() || particle->pt() <= 0.) continue;
-          if (std::abs(track->pt() - particle->pt()) / track->pt() >= maxGenDeltaPtRel_) continue;
-          const double dPhi = std::remainder(particle->phi() - track->phi(), twoPi);
-          const double dEta = particle->eta() - track->eta();
-          const double distance = dEta * dEta + dPhi * dPhi;
-          if (distance < bestDistance) {
-            best = i;
-            bestDistance = distance;
-          }
-        }
-      }
-      selected[track] = best;
-      return best;
-    };
     auto mother = [](const reco::Candidate* particle) -> const reco::Candidate* {
       return particle && particle->numberOfMothers() ? particle->mother(0) : nullptr;
     };
@@ -1442,8 +1266,7 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
       for (unsigned int j = 0; j < nDaughters; ++j) {
         const auto* track = daughters[j] ? daughters[j]->bestTrack() : nullptr;
         if (!track) missingTrack = true;
-        const int chosen = nearestGen(track);
-        if (chosen >= 0) leaves[j] = pool[chosen].particle;
+        leaves[j] = matcher.match(track);
       }
       auto reject = [&](int reason) { daughterMatchReason[i] = reason; };
       if (missingTrack) { reject(1); continue; }
@@ -1500,7 +1323,6 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
   for (unsigned int it = 0; it < nCand; ++it) {
     resetCandidateOutputs(it);
     if (useDaughterTrackMatching) matchGen_reason[it] = daughterMatchReason[it];
-    ++nRecoCandidatesProcessed_;
     const CC& trk = (*v0candidates_)[it];
 
     const reco::Candidate* d1 = trk.daughter(0);
@@ -1563,7 +1385,6 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
           matchGen_validDstarChain_[it] = strictDstarChain;
           matchGEN[it] = useDaughterTrackMatching || validD0Inclusive;
           if (!matchGEN[it]) continue;
-          ++nRecoCandidatesMatched_;
 
           isSwap[it] = useDaughterTrackMatching ? daughterSwap[it] : checkSwap(recoD0, *genD0Ref);
           matchGen_D0Dau1_pT_[it] = genKaon->pt();
@@ -1695,7 +1516,6 @@ void PATCompositeTreeProducer6::processCandidates(const CCC* v0candidates_,
         if (matchedGenD0 && matchedGenKaon && matchedGenPion &&
             (useD0DaughterTrackMatching || matchedIgen >= 0)) {
           matchGEN[it] = true;
-          ++nRecoCandidatesMatched_;
           isSwap[it] = useD0DaughterTrackMatching ? daughterSwap[it] : checkSwap(&trk, *matchedGenD0);
           const reco::GenParticleRef matchedRef = useD0DaughterTrackMatching
               ? reco::GenParticleRef(genpars, daughterGenIndex[it]) : genRefs[matchedIgen];
@@ -2086,6 +1906,46 @@ void PATCompositeTreeProducer6::fillRECO(const edm::Event& iEvent, const edm::Ev
   processCandidates(v0candidates.product(), mvavalues, genRefs, harmonic2, iEvent, vertices, genpars);
 }
 
+void PATCompositeTreeProducer6::fillGenD0(unsigned int idx, const reco::Candidate& d0) {
+  gen_D0dca3DValid_[idx] = computeGenD0Dca3D(d0, gen_D0dca3D_[idx]);
+  gen_D0mass_[idx] = d0.mass();
+  gen_D0pT_[idx] = d0.pt();
+  gen_D0eta_[idx] = d0.eta();
+  gen_D0phi_[idx] = d0.phi();
+  gen_D0y_[idx] = d0.rapidity();
+  gen_D0pdgId_[idx] = d0.pdgId();
+  gen_D0charge_[idx] = d0.charge();
+
+  const reco::Candidate* kaon = nullptr;
+  const reco::Candidate* pion = nullptr;
+  for (size_t i = 0; i < d0.numberOfDaughters(); ++i) {
+    const auto* daughter = d0.daughter(i);
+    if (!daughter) continue;
+    const int id = std::abs(daughter->pdgId());
+    if (id == kPdgKaon && !kaon) kaon = daughter;
+    if (id == kPdgPion && !pion) pion = daughter;
+  }
+  if (kaon) {
+    gen_D0Dau1_pT_[idx] = kaon->pt();
+    gen_D0Dau1_eta_[idx] = kaon->eta();
+    gen_D0Dau1_phi_[idx] = kaon->phi();
+    gen_D0Dau1_mass_[idx] = kaon->mass();
+    gen_D0Dau1_y_[idx] = kaon->rapidity();
+    gen_D0Dau1_charge_[idx] = kaon->charge();
+    gen_D0Dau1_pdgId_[idx] = kaon->pdgId();
+  }
+  if (pion) {
+    gen_D0Dau2_pT_[idx] = pion->pt();
+    gen_D0Dau2_eta_[idx] = pion->eta();
+    gen_D0Dau2_phi_[idx] = pion->phi();
+    gen_D0Dau2_mass_[idx] = pion->mass();
+    gen_D0Dau2_y_[idx] = pion->rapidity();
+    gen_D0Dau2_charge_[idx] = pion->charge();
+    gen_D0Dau2_pdgId_[idx] = pion->pdgId();
+  }
+  gen_validD0chain_[idx] = d0.numberOfDaughters() == 2 && kaon && pion;
+}
+
 void PATCompositeTreeProducer6::fillGEN(const edm::Event& iEvent, const edm::EventSetup&) {
   ++nEventsFillGEN_;
 
@@ -2215,16 +2075,7 @@ void PATCompositeTreeProducer6::fillGEN(const edm::Event& iEvent, const edm::Eve
         genSlowPi = daughters.second;
       }
 
-      if (genD0) {
-        gen_D0dca3DValid_[igen] = computeGenD0Dca3D(*genD0, gen_D0dca3D_[igen]);
-        gen_D0mass_[igen] = genD0->mass();
-        gen_D0pT_[igen] = genD0->pt();
-        gen_D0eta_[igen] = genD0->eta();
-        gen_D0phi_[igen] = genD0->phi();
-        gen_D0y_[igen] = genD0->rapidity();
-        gen_D0pdgId_[igen] = genD0->pdgId();
-        gen_D0charge_[igen] = genD0->charge();
-      }
+      if (genD0) fillGenD0(igen, *genD0);
       if (genSlowPi) {
         gen_D1mass_[igen] = genSlowPi->mass();
         gen_D1pT_[igen] = genSlowPi->pt();
@@ -2235,98 +2086,12 @@ void PATCompositeTreeProducer6::fillGEN(const edm::Event& iEvent, const edm::Eve
         gen_D1charge_[igen] = genSlowPi->charge();
       }
 
-      int d0GammaCount = 0;
-      int d0NonGammaCount = 0;
-      const reco::Candidate* d0Kaon = nullptr;
-      const reco::Candidate* d0Pion = nullptr;
-      if (genD0) {
-        for (size_t idau = 0; idau < genD0->numberOfDaughters(); ++idau) {
-          const reco::Candidate* dau = genD0->daughter(idau);
-          if (!dau) continue;
-          const int absId = std::abs(dau->pdgId());
-          if (absId == kPdgGamma) {
-            ++d0GammaCount;
-            continue;
-          }
-          ++d0NonGammaCount;
-          if (absId == kPdgKaon && !d0Kaon) d0Kaon = dau;
-          if (absId == kPdgPion && !d0Pion) d0Pion = dau;
-        }
-      }
-      if (d0Kaon) {
-        gen_D0Dau1_pT_[igen] = d0Kaon->pt();
-        gen_D0Dau1_eta_[igen] = d0Kaon->eta();
-        gen_D0Dau1_phi_[igen] = d0Kaon->phi();
-        gen_D0Dau1_mass_[igen] = d0Kaon->mass();
-        gen_D0Dau1_y_[igen] = d0Kaon->rapidity();
-        gen_D0Dau1_charge_[igen] = d0Kaon->charge();
-        gen_D0Dau1_pdgId_[igen] = d0Kaon->pdgId();
-      }
-      if (d0Pion) {
-        gen_D0Dau2_pT_[igen] = d0Pion->pt();
-        gen_D0Dau2_eta_[igen] = d0Pion->eta();
-        gen_D0Dau2_phi_[igen] = d0Pion->phi();
-        gen_D0Dau2_mass_[igen] = d0Pion->mass();
-        gen_D0Dau2_y_[igen] = d0Pion->rapidity();
-        gen_D0Dau2_charge_[igen] = d0Pion->charge();
-        gen_D0Dau2_pdgId_[igen] = d0Pion->pdgId();
-      }
-
-      const bool d0TopologyOK = genD0 && genD0->numberOfDaughters() == 2 && d0GammaCount == 0;
-      gen_validD0chain_[igen] = (d0TopologyOK && d0NonGammaCount == 2 && d0Kaon && d0Pion);
       gen_validDstarChain_[igen] = (dstarGammaCount == 0 && dstarNonGammaCount == 2 &&
                                     dstarD0Count == 1 && dstarPiCount == 1 &&
                                     gen_validD0chain_[igen] &&
-                                    (!isDstar || d0Kaon->charge() * genSlowPi->charge() < 0.));
+                                    (!isDstar || gen_D0Dau1_charge_[igen] * genSlowPi->charge() < 0.));
     } else {
-      const reco::Candidate* genD0 = theGen;
-      gen_D0dca3DValid_[igen] = computeGenD0Dca3D(*genD0, gen_D0dca3D_[igen]);
-      gen_D0mass_[igen] = genD0->mass();
-      gen_D0pT_[igen] = genD0->pt();
-      gen_D0eta_[igen] = genD0->eta();
-      gen_D0phi_[igen] = genD0->phi();
-      gen_D0y_[igen] = genD0->rapidity();
-      gen_D0pdgId_[igen] = genD0->pdgId();
-      gen_D0charge_[igen] = genD0->charge();
-
-      int d0GammaCount = 0;
-      int d0NonGammaCount = 0;
-      const reco::Candidate* d0Kaon = nullptr;
-      const reco::Candidate* d0Pion = nullptr;
-      for (size_t idau = 0; idau < genD0->numberOfDaughters(); ++idau) {
-        const reco::Candidate* dau = genD0->daughter(idau);
-        if (!dau) continue;
-        const int absId = std::abs(dau->pdgId());
-        if (absId == kPdgGamma) {
-          ++d0GammaCount;
-          continue;
-        }
-        ++d0NonGammaCount;
-        if (absId == kPdgKaon && !d0Kaon) d0Kaon = dau;
-        if (absId == kPdgPion && !d0Pion) d0Pion = dau;
-      }
-      if (d0Kaon) {
-        gen_D0Dau1_pT_[igen] = d0Kaon->pt();
-        gen_D0Dau1_eta_[igen] = d0Kaon->eta();
-        gen_D0Dau1_phi_[igen] = d0Kaon->phi();
-        gen_D0Dau1_mass_[igen] = d0Kaon->mass();
-        gen_D0Dau1_y_[igen] = d0Kaon->rapidity();
-        gen_D0Dau1_charge_[igen] = d0Kaon->charge();
-        gen_D0Dau1_pdgId_[igen] = d0Kaon->pdgId();
-      }
-      if (d0Pion) {
-        gen_D0Dau2_pT_[igen] = d0Pion->pt();
-        gen_D0Dau2_eta_[igen] = d0Pion->eta();
-        gen_D0Dau2_phi_[igen] = d0Pion->phi();
-        gen_D0Dau2_mass_[igen] = d0Pion->mass();
-        gen_D0Dau2_y_[igen] = d0Pion->rapidity();
-        gen_D0Dau2_charge_[igen] = d0Pion->charge();
-        gen_D0Dau2_pdgId_[igen] = d0Pion->pdgId();
-      }
-
-      const bool d0TopologyOK = genD0->numberOfDaughters() == 2 && d0GammaCount == 0;
-      gen_validD0chain_[igen] = (d0TopologyOK && d0NonGammaCount == 2 && d0Kaon && d0Pion);
-      gen_validDstarChain_[igen] = false;
+      fillGenD0(igen, *theGen);
     }
   }
 }

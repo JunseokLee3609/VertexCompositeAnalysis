@@ -3,8 +3,6 @@
 
 #include <array>
 #include <cmath>
-#include <sstream>
-#include <string>
 #include <vector>
 
 #include "FWCore/Framework/interface/Frameworkfwd.h"
@@ -53,6 +51,7 @@ private:
   void initMassHistograms();
   void fillDstarMassHistograms(unsigned int idx);
   void fillRECO(const edm::Event& iEvent, const edm::EventSetup& iSetup);
+  void fillGenD0(unsigned int idx, const reco::Candidate& d0);
   void fillGEN(const edm::Event& iEvent, const edm::EventSetup& iSetup);
   void getAncestorId(const reco::Candidate& gCand, int& genAncestorId, int& genAncestorFlavor) const;
   void processCentralityInfo(const edm::Event& iEvent);
@@ -80,18 +79,6 @@ private:
   D0DaughterSummary summarizeD0Daughters(const reco::Candidate* d0) const;
   void resetCandidateOutputs(unsigned int idx);
   void resetRecoGenMatch(unsigned int idx);
-  std::string daughterPdgList(const reco::Candidate* cand) const {
-    if (!cand) return "[]";
-    std::ostringstream oss;
-    oss << "[";
-    for (size_t i = 0; i < cand->numberOfDaughters(); ++i) {
-      if (i) oss << ",";
-      const reco::Candidate* d = cand->daughter(i);
-      oss << (d ? d->pdgId() : -99);
-    }
-    oss << "]";
-    return oss.str();
-  }
   bool matchTrackdR(const reco::Candidate* recoTrk, const reco::Candidate* genTrk, bool chkchrg = true) const {
     if (!recoTrk || !genTrk) return false;
     if (chkchrg && (recoTrk->charge() != genTrk->charge())) return false;
@@ -533,8 +520,6 @@ private:
 
   unsigned int nEventsProcessed_;
   unsigned int nEventsFillRECO_;
-  unsigned int nRecoCandidatesProcessed_;
-  unsigned int nRecoCandidatesMatched_;
   unsigned int nEventsFillGEN_;
   std::array<std::array<unsigned long long, 4>, 5> dstarGenMatchTailCounts_;
   std::array<std::array<unsigned long long, 4>, 4> dstarTailAncestryCounts_;
