@@ -283,11 +283,6 @@ process.hiEvtPlaneFlatRecalc = process.hiEvtPlaneFlat.clone(
     caloCentRefWidth=cms.double(-1.0),
 )
 
-process.d0candCountFilter = cms.EDFilter(
-    "CandViewCountFilter",
-    src=cms.InputTag("generalD0CandidatesNew", "D0"),
-    minNumber=cms.uint32(1),
-)
 
 if isMC:
     process.d0ana_mc.GenParticleCollection = cms.untracked.InputTag("prunedGenParticles")
@@ -316,7 +311,6 @@ if isMC:
         process.eventFilter_HM
         * process.generalD0CandidatesNew
         * process.generalDStarCandidatesNew
-        * process.d0candCountFilter
         * process.hiEvtPlaneRecalc
         * process.hiEvtPlaneFlatRecalc
         * process.dStarana_mc

@@ -371,10 +371,6 @@ process.hiEvtPlaneFlatRecalc = process.hiEvtPlaneFlat.clone(
     caloCentRefWidth=cms.double(-1.0),
 )
 
-process.d0candCountFilter = cms.EDFilter("CandViewCountFilter",
-    src = cms.InputTag("generalD0CandidatesNew", "D0"),
-    minNumber = cms.uint32(1),
-)
 
 
 # process.d0ana_newreduced.MVACollection = cms.InputTag("generalD0CandidatesNew:MVAValuesNewD0")
@@ -387,7 +383,6 @@ process.dStarAna_step = cms.Path(
     process.eventFilter_HM
     * process.generalD0CandidatesNew
     * process.generalDStarCandidatesNew
-    * process.d0candCountFilter
     * process.hiEvtPlaneRecalc
     * process.hiEvtPlaneFlatRecalc
     * process.d0ana_newreduced

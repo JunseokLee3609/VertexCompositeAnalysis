@@ -292,6 +292,9 @@ process.TFileService = cms.Service("TFileService",
     )
 
 process.d0ana_mc.GenParticleCollection =  cms.untracked.InputTag("prunedGenParticles")
+process.d0ana_mc.isCentrality = cms.untracked.bool(True)
+process.d0ana_mc.centralityBinLabel = cms.untracked.InputTag("centralityBin", "HFtowers")
+process.d0ana_mc.centralitySrc = cms.untracked.InputTag("hiCentrality")
 process.d0ana_mc.useAnyMVA = cms.bool(True)
 process.d0ana_mc.multMin = cms.untracked.double(0)
 process.d0ana_mc.multMax = cms.untracked.double(100000)
@@ -357,18 +360,15 @@ process.hiEvtPlaneFlatRecalc = process.hiEvtPlaneFlat.clone(
 
 
 #process.dStarAna_step = cms.Path( process.eventFilter_HM * process.generalD0CandidatesNew* process.generalDStarCandidatesNew * process.d0ana_newreduced *process.dStarana_mc*process.eventplane)
-process.d0candCountFilter = cms.EDFilter("CandViewCountFilter",
-    src = cms.InputTag("generalD0CandidatesNew", "D0"),
-    minNumber = cms.uint32(1),
-)
 
 
 process.dStarAna_step = cms.Path(
     process.eventFilter_HM
     * process.phfCoincFilter2Th4
+    * process.primaryVertexFilter
+    * process.clusterCompatibilityFilter
     * process.generalD0CandidatesNew
     * process.generalDStarCandidatesNew
-    * process.d0candCountFilter
     * process.hiEvtPlaneRecalc
     * process.hiEvtPlaneFlatRecalc
     * process.d0ana_newreduced

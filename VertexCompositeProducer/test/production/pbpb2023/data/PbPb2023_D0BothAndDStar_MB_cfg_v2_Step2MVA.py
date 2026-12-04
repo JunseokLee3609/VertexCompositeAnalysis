@@ -243,7 +243,7 @@ process.TFileService = cms.Service("TFileService",
 process.d0ana.multMin = cms.untracked.double(0)
 process.d0ana.multMax = cms.untracked.double(100000)
 process.d0ana.useAnyMVA = cms.untracked.bool(True)
-process.d0ana.isCentrality = cms.untracked.bool(False)
+process.d0ana.isCentrality = cms.untracked.bool(True)
 process.d0ana.MVACollection = cms.untracked.InputTag("generalD0CandidatesNew:MVAValuesD0")
 #process.d0ana_wrongsign.useAnyMVA = cms.bool(False)
 #process.d0ana_wrongsign.multMin = cms.untracked.double(0)
@@ -316,6 +316,8 @@ process.d0candCountFilter = cms.EDFilter("CandViewCountFilter",
 process.dStarAna_step = cms.Path( 
     process.eventFilter_HM 
     * process.phfCoincFilter2Th4
+    * process.primaryVertexFilter
+    * process.clusterCompatibilityFilter
     * process.generalD0CandidatesNew
     * process.generalDStarCandidatesNew
     * process.d0candCountFilter
