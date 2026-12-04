@@ -75,7 +75,9 @@ def submit_sample(sample, args, source_commit):
     receipt["source_commit"] = source_commit
     receipt_path = args.work_area / f"submission_{sample}.json"
     try:
-        result = crabCommand("submit", config=config, proxy=args.proxy)
+        # An explicit CRAB --proxy option skips MyProxy delegation.
+        os.environ["X509_USER_PROXY"] = args.proxy
+        result = crabCommand("submit", config=config)
         receipt["result"] = {
             key: result.get(key)
             for key in ("commandStatus", "requestname", "uniquerequestname")
